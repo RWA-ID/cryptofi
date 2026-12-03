@@ -94,22 +94,40 @@ function makeRoute(currencyIn: Address, hops: Pool[]): Route {
   return { hops, path, currencies, label }
 }
 
-/** The non-USDG side of a pair. Only USDG pairs are supported. */
-export function pairAsset(tokenIn: Token, tokenOut: Token): Asset {
-  if (tokenIn.symbol !== 'USDG' && tokenOut.symbol !== 'USDG') throw new Error('One side must be USDG')
-  const other = (tokenIn.symbol === 'USDG' ? tokenOut : tokenIn).symbol
-  if (!(other in POOLS)) throw new Error(`Unsupported token ${other}`)
-  return other as Asset
+/** The two quote currencies a listed token can be swapped against. */
+export type Base = 'USDG' | 'ETH'
+export const BASES: Base[] = ['USDG', 'ETH']
+
+/**
+ * Splits a pair into its base (USDG or ETH) and the listed asset. USDG wins when both
+ * sides are bases, so USDG ↔ ETH is the ETH asset against USDG.
+ */
+export function pairOf(tokenIn: Token, tokenOut: Token): { base: Base; asset: Asset } {
+  const base: Base | undefined = [tokenIn, tokenOut].some((t) => t.symbol === 'USDG')
+    ? 'USDG'
+    : [tokenIn, tokenOut].some((t) => t.symbol === 'ETH')
+      ? 'ETH'
+      : undefined
+  if (!base) throw new Error('One side must be USDG or ETH')
+  const other = (tokenIn.symbol === base ? tokenOut : tokenIn).symbol
+  if (other === base || !(other in POOLS)) throw new Error(`Unsupported pair ${tokenIn.symbol}/${tokenOut.symbol}`)
+  return { base, asset: other as Asset }
 }
 
-/** Every listed route for the pair: direct USDG pools, then USDG ↔ ETH ↔ asset. */
+/**
+ * Every listed route for the pair, at most two pools:
+ *   USDG base: direct asset/USDG pools, then USDG ↔ ETH ↔ asset.
+ *   ETH base:  direct asset/ETH pools, then ETH ↔ USDG ↔ asset.
+ * The bridging hop always goes through one of the ETH/USDG pools.
+ */
 export function candidateRoutes(tokenIn: Token, tokenOut: Token): Route[] {
-  const asset = pairAsset(tokenIn, tokenOut)
-  const buying = tokenIn.symbol === 'USDG'
-  const routes: Route[] = POOLS[asset].usdg.map((p) => makeRoute(tokenIn.address, [p]))
-  for (const ethPool of POOLS.ETH.usdg) {
-    for (const assetPool of POOLS[asset].eth) {
-      routes.push(makeRoute(tokenIn.address, buying ? [ethPool, assetPool] : [assetPool, ethPool]))
+  const { base, asset } = pairOf(tokenIn, tokenOut)
+  const fromBase = tokenIn.symbol === base
+  const [direct, viaOther] = base === 'USDG' ? [POOLS[asset].usdg, POOLS[asset].eth] : [POOLS[asset].eth, POOLS[asset].usdg]
+  const routes: Route[] = direct.map((p) => makeRoute(tokenIn.address, [p]))
+  for (const bridge of POOLS.ETH.usdg) {
+    for (const assetPool of viaOther) {
+      routes.push(makeRoute(tokenIn.address, fromBase ? [bridge, assetPool] : [assetPool, bridge]))
     }
   }
   return routes

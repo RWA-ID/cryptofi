@@ -13,9 +13,13 @@ const poolRow = (p: Pool): RowT =>
 const poolGroups = ASSETS.map((a) => ({
   title: `${a} pools`,
   note:
-    POOLS[a].eth.length > 0
-      ? `Direct USDG pools, plus ${a}/ETH pools used as USDG → ETH → ${a} (the first hop goes through an ETH/USDG pool).`
-      : `Direct ${a}/USDG pools.`,
+    a === 'ETH'
+      ? 'The ETH/USDG pools. They also carry the bridging hop of every two-pool route.'
+      : POOLS[a].eth.length > 0 && POOLS[a].usdg.length > 0
+        ? `${a}/USDG pools serve USDG pairs directly and ETH pairs as ETH → USDG → ${a}; ${a}/ETH pools do the reverse. The bridging hop goes through an ETH/USDG pool.`
+        : POOLS[a].eth.length > 0
+          ? `${a}/ETH pools. ETH pairs swap directly; USDG pairs route USDG → ETH → ${a} through an ETH/USDG pool.`
+          : `${a}/USDG pools. USDG pairs swap directly; ETH pairs route ETH → USDG → ${a} through an ETH/USDG pool.`,
   rows: [...POOLS[a].usdg, ...POOLS[a].eth].map(poolRow),
 }))
 const tokenRows: RowT[] = ASSETS.filter((a) => a !== 'ETH').map((a) =>
@@ -28,7 +32,7 @@ const groups: { title: string; note: string; rows: RowT[] }[] = [
     note: 'Deployed and owned by Uniswap. CryptoFi calls them; it does not control them.',
     rows: [
       row('Universal Router 2.1.2', 'Swap entry point · your transaction target', CONTRACTS.universalRouter),
-      row('Permit2', 'Approval spender for USDG and cbBTC', CONTRACTS.permit2),
+      row('Permit2', 'Approval spender for every ERC-20 you sell (anything but native ETH)', CONTRACTS.permit2),
       row('PoolManager', 'Holds pool state and liquidity', CONTRACTS.poolManager),
       row('V4 Quoter', 'Read-only quotes', CONTRACTS.quoter),
       row('StateView', 'Read-only pool prices', CONTRACTS.stateView),

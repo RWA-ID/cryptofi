@@ -54,14 +54,29 @@ export const TOKENS = {
   // non-upgradeable minimal-proxy clone (implementation 0x3be8b97f…c599 fixed in its bytecode).
   STONKBROKER: { symbol: 'STONKBROKER', name: 'StonkBroker', address: '0xe934e36A439C94017B64a3FecE66AF12099aBF50', decimals: 18, logo: './tokens/stonkbroker.png' },
   AI: { symbol: 'AI', name: 'Artificial Inu', address: '0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18', decimals: 18, logo: './tokens/ai.png' },
+  // Added 2026-12-02. GLDSTN and TEXEL: the address is the one published on the project's own
+  // site (goldsteingroup.xyz, texel.run); same-symbol copies with 60-80K "holders" are dust-airdrop
+  // spam with no liquidity. syrupUSDG: Maple's yield-bearing USDG (CCIP-bridged from Ethereum).
+  // U: United Stables, same vanity address as its BNB Chain contract; an upgradeable proxy whose
+  // issuer can change the code. FLOCK: FLock.io, bridged by Chainlink CCIP (burn-and-mint).
+  GLDSTN: { symbol: 'GLDSTN', name: 'Goldstein', address: '0xfCE34D21A92069100E3226638140706cF03a266E', decimals: 18, logo: './tokens/gldstn.png' },
+  TEXEL: { symbol: 'TEXEL', name: 'Texel', address: '0x0DdCAb9ae04bDA0c87eCC1640636FA11e8e613E8', decimals: 18, logo: './tokens/texel.png' },
+  FLOCK: { symbol: 'FLOCK', name: 'FLock.io', address: '0x5aB3D4c385B400F3aBB49e80DE2fAF6a88A7B691', decimals: 18, logo: './tokens/flock.png' },
+  syrupUSDG: { symbol: 'syrupUSDG', name: 'Maple syrupUSDG', address: '0x40858070814a57FdF33a613ae84fE0a8b4a874f7', decimals: 6, logo: './tokens/syrupusdg.png' },
+  U: { symbol: 'U', name: 'United Stables', address: '0xcE24439F2D9C6a2289F741120FE202248B666666', decimals: 18, logo: './tokens/u.png' },
 } as const satisfies Record<string, Token>
 
 export type TokenSymbol = keyof typeof TOKENS
 export type Asset = Exclude<TokenSymbol, 'USDG'>
 /** Display order in the picker. */
-export const ASSETS: Asset[] = ['ETH', 'cbBTC', 'PONS', 'CASHCAT', 'HOOKR', 'PRIORS', 'ORBIO', 'STONKBROKER', 'AI']
-/** Listed community tokens: everything except the chain's native gas asset and cbBTC. */
-export const COMMUNITY: Asset[] = ASSETS.filter((a) => a !== 'ETH' && a !== 'cbBTC')
+export const ASSETS: Asset[] = [
+  'ETH', 'cbBTC', 'PONS', 'CASHCAT', 'HOOKR', 'PRIORS', 'ORBIO', 'STONKBROKER', 'AI',
+  'GLDSTN', 'TEXEL', 'FLOCK', 'syrupUSDG', 'U',
+]
+/** Dollar tokens other than USDG: not community tokens, but issuer-dependent. */
+export const STABLES: Asset[] = ['syrupUSDG', 'U']
+/** Listed community tokens: everything except the chain's native gas asset, cbBTC and the stables. */
+export const COMMUNITY: Asset[] = ASSETS.filter((a) => a !== 'ETH' && a !== 'cbBTC' && !STABLES.includes(a))
 
 export type PoolKey = {
   currency0: Address
@@ -79,6 +94,7 @@ export const DYNAMIC_FEE = 0x800000
 // swap amounts; they set the dynamic LP fee or observe the swap.
 const HOOK_DYN_A = '0x08E52564Bad99E05a694b4809F397edcA417A080' // beforeSwap (also on cbBTC/USDG)
 const HOOK_DYN_B = '0x594e8e6281eDf2d363a0293a50004Cf868E7a080' // beforeSwap
+const HOOK_ANCHOR = '0xF40e58b64b0982571AB67976E731d71BaCcA90c0' // AnchorHook: afterInitialize, before/afterSwap
 
 /** A pool key with currencies sorted the way the PoolManager requires. */
 function pool(label: string, a: Address, b: Address, fee: number, tickSpacing: number, hooks: Address = NATIVE): Pool {
@@ -168,6 +184,23 @@ export const POOLS: Record<Asset, { usdg: Pool[]; eth: Pool[] }> = {
     usdg: [],
     eth: [pool('AI/ETH · dynamic fee', E, TOKENS.AI.address, DYNAMIC_FEE, 200, HOOK_DYN_B)],
   },
+  // Quoted 2026-12-02, $100 buy then sell-back. Each token's other pools charge 2-99% or are
+  // empty; none of these five has a usable ETH pool, so ETH pairs route ETH → USDG → token.
+  GLDSTN: {
+    usdg: [
+      // HOOK_ANCHOR = AnchorHook, Blockscout-verified, CREATE2-deployed: afterInitialize +
+      // beforeSwap + afterSwap, no ReturnDelta. 0.32% impact at $100.
+      pool('GLDSTN/USDG · dynamic fee · AnchorHook', U, TOKENS.GLDSTN.address, DYNAMIC_FEE, 60, HOOK_ANCHOR),
+      pool('GLDSTN/USDG · dynamic fee', U, TOKENS.GLDSTN.address, DYNAMIC_FEE, 60, HOOK_DYN_A),
+    ],
+    eth: [],
+  },
+  // Not listed: TEXEL/USDG 1.5% (over the 1% fee limit) and TEXEL/ETH 0% with hook 0xE5e7…e044,
+  // which has afterSwap ReturnDelta (same hook on the only liquid HEY, QUIV and OAK pools).
+  TEXEL: { usdg: [pool('TEXEL/USDG · 0.9% · no hook', U, TOKENS.TEXEL.address, 9000, 90)], eth: [] },
+  FLOCK: { usdg: [pool('FLOCK/USDG · 0.25% · no hook', U, TOKENS.FLOCK.address, 2500, 25)], eth: [] },
+  syrupUSDG: { usdg: [pool('syrupUSDG/USDG · 0.08% · no hook', U, TOKENS.syrupUSDG.address, 800, 5)], eth: [] },
+  U: { usdg: [pool('U/USDG · 0.0075% · no hook', U, TOKENS.U.address, 75, 1)], eth: [] },
 }
 
 export const isNative = (t: Token) => t.address === NATIVE

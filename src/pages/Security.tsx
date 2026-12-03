@@ -44,7 +44,7 @@ export function Security() {
       </div>
 
       <h2>What you sign, exactly</h2>
-      <p>Selling USDG or cbBTC takes up to three wallet prompts. Each one is scoped to the single swap you’re making.</p>
+      <p>Paying with any token other than native ETH takes up to three wallet prompts. Each one is scoped to the single swap you’re making.</p>
       <div className="signs">
         {signs.map((s) => (
           <div key={s.n} className="sign">

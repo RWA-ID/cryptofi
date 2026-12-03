@@ -1,6 +1,6 @@
 # CryptoFi
 
-Self-custodial swap interface for **USDG pairs on Robinhood Chain** (cryptofi.eth).
+Self-custodial swap interface for **USDG and ETH pairs on Robinhood Chain** (cryptofi.eth).
 
 - **Static frontend only.** Vite + React + wagmi + Reown AppKit. No backend, no database, no order matching. Hash routes (`#/security`, `#/transparency`, `#/terms`, `#/privacy`, `#/disclaimer`) so every page works from an IPFS gateway.
 - **You sign everything.** Swaps call the Uniswap v4 Universal Router directly; ERC-20 inputs (USDG and every listed token) are spent through Permit2 with an exact-amount, 30-minute permit.
@@ -11,9 +11,9 @@ Self-custodial swap interface for **USDG pairs on Robinhood Chain** (cryptofi.et
 
 ## Pairs and pools (Robinhood Chain, 4663)
 
-USDG paired with **ETH, cbBTC, PONS, CASHCAT, HOOKR, PRIORS, ORBIO, STONKBROKER and AI** (the list lives in `ASSETS`). Routes are a direct USDG pool, or USDG → ETH → token through two pools in one swap; the app quotes every listed route and uses the one with the most output.
+Every listed token trades against **USDG** and against **ETH**: cbBTC, PONS, CASHCAT, HOOKR, PRIORS, ORBIO, STONKBROKER, AI, GLDSTN, TEXEL, FLOCK, syrupUSDG and U, plus ETH ↔ USDG (the list lives in `ASSETS`). A route is a direct pool against the chosen side, or two pools in one swap through an ETH/USDG pool (USDG → ETH → token, or ETH → USDG → token). The app quotes every listed route and uses the one with the most output.
 
-Pools are hand-picked in [`src/lib/config.ts`](src/lib/config.ts). Most of these tokens have hundreds of v4 pools, mostly spam. The listing rule: real depth, a sane fee, no hook with a `ReturnDelta` permission (so it can't change swap amounts), and the pool must quote in **both** directions (a buy-only hook is excluded). Token addresses were confirmed against the Robinhood Wallet; same-symbol copies exist.
+Pools are hand-picked in [`src/lib/config.ts`](src/lib/config.ts). Most of these tokens have hundreds of v4 pools, mostly spam. The listing rule: real depth, a sane fee, no hook with a `ReturnDelta` permission (so it can't change swap amounts), and the pool must quote in **both** directions (a buy-only hook is excluded). Token addresses were confirmed against the Robinhood Wallet or the project's own site; same-symbol copies exist.
 
 `npm run verify-routes` quotes every listed route, buy and sell, against live state.
 

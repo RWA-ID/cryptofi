@@ -23,6 +23,8 @@ import {
   makePermit,
   permit2Abi,
   permitTypedData,
+  BASES,
+  type Base,
   type Quote,
 } from '../lib/swap.ts'
 import { EXPLORER, REPO_URL, addrUrl, short } from '../lib/links.ts'
@@ -36,6 +38,7 @@ type Status =
 const SLIPPAGE_PRESETS = [10n, 50n, 100n] // bips
 const ETH_GAS_RESERVE = parseUnits('0.0005', 18)
 const ASSET_TOKENS: Token[] = ASSETS.map((a) => TOKENS[a])
+const BASE_TOKENS: Token[] = BASES.map((b) => TOKENS[b])
 
 function fmt(v: bigint, t: Token, max = 6) {
   const n = Number(formatUnits(v, t.decimals))
@@ -70,7 +73,7 @@ function balanceOf(client: PublicClient, t: Token, who: `0x${string}`) {
     : client.readContract({ address: t.address, abi: erc20Abi, functionName: 'balanceOf', args: [who] })
 }
 
-/** USDG per asset: cents for ETH/BTC, significant digits for sub-cent tokens. */
+/** Base per asset: two decimals from 1 up, significant digits below (sub-cent tokens, ETH prices). */
 function fmtRate(v?: number) {
   if (v === undefined || !isFinite(v)) return '…'
   if (v >= 1) return v.toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -90,16 +93,18 @@ export function SwapCard() {
   const { switchChain, isPending: switching } = useSwitchChain()
   const { open } = useAppKit()
 
+  const [base, setBase] = useState<Base>('USDG') // the quote side: USDG or ETH
   const [asset, setAsset] = useState<Asset>('ETH')
-  const [buying, setBuying] = useState(true) // true: USDG → asset
+  const [buying, setBuying] = useState(true) // true: base → asset
   const [amountStr, setAmountStr] = useState('')
   const [slippage, setSlippage] = useState(50n)
   const [showSettings, setShowSettings] = useState(false)
   const [showTx, setShowTx] = useState(false)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
-  const tokenIn: Token = buying ? TOKENS.USDG : TOKENS[asset]
-  const tokenOut: Token = buying ? TOKENS[asset] : TOKENS.USDG
+  const tokenIn: Token = buying ? TOKENS[base] : TOKENS[asset]
+  const tokenOut: Token = buying ? TOKENS[asset] : TOKENS[base]
+  const assetOptions = ASSET_TOKENS.filter((t) => t.symbol !== base)
   const amountIn = useMemo(() => parseAmount(amountStr, tokenIn), [amountStr, tokenIn])
   const debouncedIn = useDebounced(amountIn, 350)
 
@@ -134,6 +139,16 @@ export function SwapCard() {
 
   const pickAsset = (t: Token) => {
     setAsset(t.symbol as Asset)
+    setStatus({ kind: 'idle' })
+  }
+
+  const pickBase = (t: Token) => {
+    const b = t.symbol as Base
+    if (b === base) return
+    setBase(b)
+    // ETH can't be quoted against itself: move the asset side to the next listed token.
+    if (b === 'ETH' && asset === 'ETH') setAsset('cbBTC')
+    setAmountStr('')
     setStatus({ kind: 'idle' })
   }
 
@@ -225,7 +240,7 @@ export function SwapCard() {
   const rate = quote
     ? Number(formatUnits(quote.userAmountOut, tokenOut.decimals)) / Number(formatUnits(quote.amountIn, tokenIn.decimals))
     : undefined
-  const usdgPerAsset = rate ? (buying ? 1 / rate : rate) : undefined
+  const basePerAsset = rate ? (buying ? 1 / rate : rate) : undefined
 
   // The hooks shown are the quoted route's own pools.
   const hooks = quote?.route.hops.map((h) => h.key.hooks) ?? []
@@ -297,7 +312,9 @@ export function SwapCard() {
             onChange={(e) => setAmountStr(e.target.value.replace(',', '.'))}
             aria-label={`Amount of ${tokenIn.symbol} to pay`}
           />
-          {buying ? <TokenPicker token={tokenIn} /> : <TokenPicker token={tokenIn} options={ASSET_TOKENS} onSelect={(t) => pickAsset(t)} />}
+          {buying
+            ? <TokenPicker token={tokenIn} options={BASE_TOKENS} onSelect={pickBase} />
+            : <TokenPicker token={tokenIn} options={assetOptions} onSelect={pickAsset} />}
         </div>
       </section>
 
@@ -312,13 +329,15 @@ export function SwapCard() {
           <output className={quote ? 'amount' : 'amount empty'}>
             {quote ? fmt(quote.userAmountOut, tokenOut) : quotes.isFetching ? '…' : '0'}
           </output>
-          {buying ? <TokenPicker token={tokenOut} options={ASSET_TOKENS} onSelect={(t) => pickAsset(t)} /> : <TokenPicker token={tokenOut} />}
+          {buying
+            ? <TokenPicker token={tokenOut} options={assetOptions} onSelect={pickAsset} />
+            : <TokenPicker token={tokenOut} options={BASE_TOKENS} onSelect={pickBase} />}
         </div>
       </section>
 
       {quote && (
         <dl className="details">
-          <Row k="Rate" v={`1 ${asset} = ${fmtRate(usdgPerAsset)} USDG`} />
+          <Row k="Rate" v={`1 ${asset} = ${fmtRate(basePerAsset)} ${base}`} />
           <Row k="Route" v={quote.route.hops.length > 1 ? `${quote.route.label} (2 pools)` : quote.route.label} />
           <Row
             k={quote.route.hops.length > 1 ? 'Pool LP fees' : 'Pool LP fee'}

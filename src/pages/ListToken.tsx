@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, LIST_EMAIL, REPO_URL } from '../lib/links.ts'
 
 const criteria = [
   { n: '01', t: 'On Robinhood Chain', d: 'An ERC-20 on Robinhood Chain (chain ID 4663) with code at its address. CryptoFi supports no other chains.' },
-  { n: '02', t: 'A route to USDG', d: 'A Uniswap v4 pool against USDG, or against ETH so the swap can route USDG → ETH → token in one transaction.' },
+  { n: '02', t: 'A route to USDG and ETH', d: 'A Uniswap v4 pool against USDG or ETH. Every listed token trades against both: the other side routes through an ETH/USDG pool in one transaction.' },
   { n: '03', t: 'Real depth', d: 'A $100 swap must quote in both directions at under 2% price impact, measured with the official v4 Quoter (npm run verify-routes).' },
   { n: '04', t: 'A sane pool fee', d: 'A fixed fee of 1% or less, or a dynamic-fee hook whose live quotes stay in that range.' },
   { n: '05', t: 'A safe hook', d: 'No hook, or a hook without a ReturnDelta permission, so it cannot change what a swapper receives.' },

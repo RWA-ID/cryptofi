@@ -86,7 +86,10 @@ async function swap(tokenIn: Token, tokenOut: Token, amountIn: bigint) {
   check(got >= tx.minUserOut, `user got >= minimum (${fmt(tx.minUserOut)})`)
   const total = got + fee
   const feeBips = Number((fee * 1_000_000n) / total) / 100
-  check(Math.abs(feeBips - 25) < 0.05, `fee = ${feeBips.toFixed(3)} bips of gross output (want 25)`)
+  // TAKE_PORTION floors, so allow one base unit of rounding (it shows on small 8-decimal amounts).
+  const want = (total * 25n) / 10_000n
+  const diff = fee > want ? fee - want : want - fee
+  check(diff <= 1n, `fee = ${feeBips.toFixed(3)} bips of gross output (want 25, within 1 unit)`)
   return got
 }
 
@@ -103,6 +106,14 @@ async function main() {
     const t = TOKENS[a]
     const bought = await swap(TOKENS.USDG, t, parseUnits('150', 6))
     if (bought > 0n) await swap(t, TOKENS.USDG, isNative(t) ? bought / 2n : bought)
+  }
+
+  // The same against ETH: direct asset/ETH pools or ETH → USDG → asset.
+  for (const a of ASSETS) {
+    if (a === 'ETH') continue
+    const t = TOKENS[a]
+    const bought = await swap(TOKENS.ETH, t, parseUnits('0.05', 18))
+    if (bought > 0n) await swap(t, TOKENS.ETH, bought)
   }
 
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED')

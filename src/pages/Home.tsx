@@ -1,7 +1,10 @@
 import { Fragment } from 'react'
 import { SwapCard } from '../components/SwapCard.tsx'
-import { ASSETS, COMMUNITY, FEE_RECIPIENT, TOKENS } from '../lib/config.ts'
+import { ASSETS, COMMUNITY, FEE_RECIPIENT, STABLES, TOKENS } from '../lib/config.ts'
 import { addrUrl, short } from '../lib/links.ts'
+
+/** Listed tokens other than ETH, in the order they were added. */
+const TRADED = ASSETS.filter((a) => a !== 'ETH')
 
 const steps = [
   { n: '1', t: 'Connect your wallet', d: 'Any wallet through Reown AppKit or WalletConnect. No sign-up, no email.' },
@@ -33,9 +36,9 @@ function Intro() {
         cryptofi.eth · live on Robinhood Chain
       </span>
       <h1>Nothing to trust but the code.</h1>
-      <p className="subhead">Self-custodial USDG swaps on Robinhood Chain.</p>
+      <p className="subhead">Self-custodial USDG and ETH swaps on Robinhood Chain.</p>
       <p className="hero-lede">
-        A frontend-only interface for swapping USDG with ETH, cbBTC and Robinhood Chain community tokens against existing Uniswap v4 pools. No backend,
+        A frontend-only interface for swapping USDG or ETH with cbBTC, stablecoins and Robinhood Chain community tokens against existing Uniswap v4 pools. No backend,
         no database, no accounts. Your wallet signs every transaction and talks to the contracts directly.
       </p>
       <div className="ctas">
@@ -129,18 +132,21 @@ function More() {
           <p className="kicker">Pairs</p>
           <h2 className="section-title">Supported pairs</h2>
           <p className="pairs-list">
-            {ASSETS.map((a, i) => (
+            <span className="pair-name">USDG ↔ ETH</span>
+            {TRADED.map((a) => (
               <Fragment key={a}>
-                <span className="pair-name">USDG ↔ {TOKENS[a].symbol}</span>
-                {i < ASSETS.length - 1 ? <span className="pairs-sep" aria-hidden> · </span> : null}
+                <span className="pairs-sep" aria-hidden> · </span>
+                <span className="pair-name">{TOKENS[a].symbol}</span>
               </Fragment>
             ))}
           </p>
+          <p className="small pairs-note">Every token after USDG ↔ ETH trades against both USDG and ETH.</p>
           <p className="small pairs-note">
             Listed in the order they were added. A listing means a pool passed the published{' '}
             <a href="#/list">listing criteria</a>. It is not an endorsement, a ranking or investment advice. <b>ETH</b> is
             the chain’s native gas asset; <b>cbBTC</b> is Coinbase Wrapped BTC, a token representation, not native
-            bitcoin. {COMMUNITY.join(', ')} are community tokens: highly volatile, with thin markets, and they can lose all
+            bitcoin. {STABLES.join(' and ')} are dollar tokens from other issuers (Maple, United Stables): each is only as
+            good as its issuer, and U’s contract is upgradeable by its issuer. {COMMUNITY.join(', ')} are community tokens: highly volatile, with thin markets, and they can lose all
             of their value. Same-symbol copies exist; CryptoFi pins each contract address, listed on{' '}
             <a href="#/transparency">Transparency</a>.
           </p>

@@ -24,7 +24,7 @@ body:
     id: pools
     attributes:
       label: Uniswap v4 pool ID(s) to route through
-      description: Pools against USDG, or against ETH for a USDG → ETH → token route.
+      description: Pools against USDG or ETH. The token trades against both; the other side routes through an ETH/USDG pool.
     validations:
       required: true
   - type: input
